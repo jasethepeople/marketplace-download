@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Sell — Marketplace{% endblock %}
+{% block content %}
+<h1>Seller dashboard</h1>
+{% if not profile %}
+<div class="card narrow">
+  <p class="muted">Become a seller to list products. You will need a refundable deposit of at least {{ deposit_min if deposit_min is defined else 0 | money }}.</p>
+  <form method="post" action="{{ url_for('seller.enable') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label>shop display name <input name="display_name" placeholder="Ada's Odd Goods"></label>
+    <button type="submit" class="primary">become a seller</button>
+  </form>
+</div>
+{% else %}
+<div class="grid stats">
+  <div class="card stat"><span class="muted small">deposit</span><span class="price">{{ deposit_balance | money }}</span></div>
+  <div class="card stat"><span class="muted small">sales pending</span><span class="price">{{ balances.seller_pending if balances is defined and balances else '$0.00' }}</span></div>
+  <div class="card stat"><span class="muted small">available</span><span class="price">{{ balances.seller_available if balances is defined and balances else '$0.00' }}</span></div>
+</div>
+
+<div class="card">
+  <h2>New listing</h2>
+  <form method="post" action="{{ url_for('seller.create_product') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label>title <input name="title" maxlength="140"></label>
+    <label>description <textarea name="description" rows="3"></textarea></label>
+    <label>price USD <input name="price_usd" class="w8"></label>
+    <label>stock <input type="number" name="stock" value="1" min="0" class="w4"></label>
+    <button type="submit" class="primary">create listing</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>My listings</h2>
+  {% if listings %}
+  <table>
+    <tr><th>id</th><th>title</th><th class="r">price</th><th>stock</th><th>active</th><th></th></tr>
+    {% for p in listings %}
+    <tr>
+      <td>{{ p.id }}</td><td>{{ p.title }}</td><td class="r">{{ p.price_cents | money }}</td><td>{{ p.stock }}</td>
+      <td><span class="pill pill-{{ 'finalized' if p.active else 'refunded' }}">{{ 'active' if p.active else 'inactive' }}</span></td>
+      <td>
+        <form method="post" action="{{ url_for('seller.toggle_product', product_id=p.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <input type="hidden" name="active" value="{{ 'false' if p.active else 'true' }}">
+          <button type="submit">{{ 'deactivate' if p.active else 'activate' }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No listings yet.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Orders to fulfil</h2>
+  {% if seller_orders %}
+  <table>
+    <tr><th>order</th><th>total</th><th>status</th></tr>
+    {% for o in seller_orders %}
+    <tr><td><a href="{{ url_for('main.order', order_id=o.id) }}">#{{ o.id }}</a></td><td>{{ o.total_cents | money }}</td><td><span class="pill pill-{{ o.status }}">{{ o.status }}</span></td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No orders yet.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

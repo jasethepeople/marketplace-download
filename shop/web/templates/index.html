@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Shop — Marketplace{% endblock %}
+{% block content %}
+<h1>Listings</h1>
+{% if products %}
+<div class="grid">
+  {% for p in products %}
+    <a class="card product-card" href="{{ url_for('main.product', product_id=p.id) }}">
+      <h3>{{ p.title }}</h3>
+      <p class="muted">sold by {{ p.display_name or 'seller #' ~ p.seller_id }}</p>
+      <p class="price">{{ p.price_cents | money }}</p>
+      <p class="muted small">{{ p.stock }} in stock</p>
+    </a>
+  {% endfor %}
+</div>
+{% else %}
+<p class="muted">Nothing listed yet.</p>
+{% endif %}
+{% endblock %}

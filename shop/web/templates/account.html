@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Account — Marketplace{% endblock %}
+{% block content %}
+<h1>Account</h1>
+
+<div class="grid stats">
+  <div class="card stat"><span class="muted small">wallet (buyer_held)</span><span class="price">{{ balances.buyer_held | money }}</span></div>
+  <div class="card stat"><span class="muted small">sales pending (seller_pending)</span><span class="price">{{ balances.seller_pending | money }}</span></div>
+  <div class="card stat"><span class="muted small">available (seller_available)</span><span class="price">{{ balances.seller_available | money }}</span></div>
+  <div class="card stat"><span class="muted small">deposit</span><span class="price">{{ balances.deposit | money }}</span></div>
+</div>
+
+<div class="cols">
+  <div class="card">
+    <h2>Deposit crypto</h2>
+    <p class="muted small">Funds your site wallet, or your seller deposit.</p>
+    <form method="post" action="{{ url_for('account.deposit') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <label>target
+        <select name="target">
+          <option value="buyer_held">site wallet</option>
+          {% if current_user.is_seller %}<option value="deposit">seller deposit</option>{% endif %}
+        </select>
+      </label>
+      <label>currency
+        <select name="currency">
+          {% for c in currencies %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>amount USD <input name="amount_usd" placeholder="50.00" class="w8"></label>
+      <button type="submit" class="primary">create deposit request</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Withdraw</h2>
+    <form method="post" action="{{ url_for('account.withdraw') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <label>source
+        <select name="source">
+          <option value="buyer_held">site wallet</option>
+          <option value="seller_available">seller available</option>
+          <option value="deposit">seller deposit</option>
+        </select>
+      </label>
+      <label>currency
+        <select name="currency">
+          {% for c in currencies %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>amount USD <input name="amount_usd" class="w8"></label>
+      <label>destination address <input name="destination" placeholder="{{ current_currency_example(currencies) if current_currency_example is defined else 'address / invoice' }}"></label>
+      <button type="submit" class="primary">withdraw</button>
+    </form>
+    <p class="muted small">Current rates: {% for c, r in rates.items() %}{{ c }} = ${{ '{:,.2f}'.format(r / 100) }} &nbsp; {% endfor %}</p>
+  </div>
+</div>
+
+{% if current_user.is_seller %}
+<div class="card">
+  <h2>Move pending sales to available</h2>
+  <form method="post" action="{{ url_for('account.pending_to_available') }}" class="row">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label>amount USD <input name="amount_usd" class="w8"></label>
+    <button type="submit">move</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="cols">
+  <div class="card">
+    <h2>My orders (buyer)</h2>
+    {% if buyer_orders %}
+    <table>
+      <tr><th>order</th><th>total</th><th>status</th></tr>
+      {% for o in buyer_orders %}
+      <tr>
+        <td><a href="{{ url_for('main.order', order_id=o.id) }}">#{{ o.id }}</a></td>
+        <td>{{ o.total_cents | money }}</td>
+        <td><span class="pill pill-{{ o.status }}">{{ o.status }}</span></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">No orders yet.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>My payouts</h2>
+    {% if payouts %}
+    <table>
+      <tr><th>id</th><th>amount</th><th>status</th><th>txid</th></tr>
+      {% for w in payouts %}
+      <tr><td>{{ w.id }}</td><td>{{ w.usd_cents | money }}</td><td><span class="pill pill-{{ w.status }}">{{ w.status }}</span></td><td class="mono small">{{ w.txid or '—' }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">No payouts yet.</p>{% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Recent ledger activity</h2>
+  {% if activity %}
+  <table>
+    <tr><th>when</th><th>account</th><th>type</th><th class="r">debit</th><th class="r">credit</th><th>note</th></tr>
+    {% for a in activity %}
+    <tr>
+      <td class="small muted">{{ a.created_at.strftime('%m-%d %H:%M') }}</td>
+      <td class="small">{{ a.account_type }}</td>
+      <td class="small">{{ a.txn_type }}</td>
+      <td class="r">{% if a.debit_cents %}{{ a.debit_cents | money }}{% endif %}</td>
+      <td class="r">{% if a.credit_cents %}{{ a.credit_cents | money }}{% endif %}</td>
+      <td class="small muted">{{ a.description }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No activity yet.</p>{% endif %}
+</div>
+{% endblock %}

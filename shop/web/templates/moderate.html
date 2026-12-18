@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Moderator — Marketplace{% endblock %}
+{% block content %}
+<h1>Moderator console</h1>
+<p class="small">ledger audit: {% if audit_ok %}<span class="pill pill-finalized">balanced ✓</span>{% else %}<span class="pill pill-refunded">BROKEN: {{ audit_error }}</span>{% endif %}</p>
+
+<div class="card">
+  <h2>Open disputes</h2>
+  {% if disputes %}
+    {% for d in disputes %}
+    <div class="card inner">
+      <p><strong>dispute #{{ d.id }}</strong> — order <a href="{{ url_for('main.order', order_id=d.order_id) }}">#{{ d.order_id }}</a> ({{ d.status }}, {{ d.total_cents | money }}, fee {{ d.fee_bps | pct }})</p>
+      <p class="small">opened by {{ d.opened_by_name }}: “{{ d.reason }}”</p>
+      <form method="post" action="{{ url_for('moderate.resolve', dispute_id=d.id) }}" class="row wrap">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <label>outcome
+          <select name="outcome">
+            <option value="release_seller">release to seller</option>
+            <option value="refund_buyer">refund buyer</option>
+            <option value="split">split</option>
+          </select>
+        </label>
+        <label>split buyer % <input type="number" name="split_buyer_pct" min="0" max="100" class="w4"></label>
+        <label>penalty from deposit USD <input name="penalty_from_deposit_usd" class="w8" placeholder="0.00"></label>
+        <label>note <input name="note"></label>
+        <button type="submit" class="primary">resolve</button>
+      </form>
+    </div>
+    {% endfor %}
+  {% else %}<p class="muted">No open disputes.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Completed orders (force finalize)</h2>
+  {% if completed %}
+  <table>
+    <tr><th>order</th><th>total</th><th>deadline</th><th></th></tr>
+    {% for o in completed %}
+    <tr>
+      <td><a href="{{ url_for('main.order', order_id=o.id) }}">#{{ o.id }}</a></td>
+      <td>{{ o.total_cents | money }}</td>
+      <td class="small muted">{{ o.dispute_deadline }}</td>
+      <td>
+        <form method="post" action="{{ url_for('moderate.force_finalize', order_id=o.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <button type="submit">force finalize</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No completed orders waiting.</p>{% endif %}
+</div>
+
+<div class="cols">
+  <div class="card">
+    <h2>Exchange rates</h2>
+    <table><tr><th>currency</th><th>USD per unit</th></tr>
+      {% for c, r in rates.items() %}<tr><td>{{ c }}</td><td>${{ '{:,.2f}'.format(r / 100) }}</td></tr>{% endfor %}
+    </table>
+    <form method="post" action="{{ url_for('moderate.set_rate') }}" class="row">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <label>currency <input name="currency" placeholder="XMR" class="w8"></label>
+      <label>USD cents per unit <input name="usd_per_unit" placeholder="20000"></label>
+      <button type="submit">set rate</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Fee account: {{ fee_balance | money if fee_balance is not none else '—' }}</h2>
+    <form method="post" action="{{ url_for('moderate.sweep') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <label>amount USD <input name="amount_usd" class="w8"></label>
+      <label>currency <input name="currency" placeholder="XMR"></label>
+      <label>destination <input name="destination"></label>
+      <button type="submit">sweep fees</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

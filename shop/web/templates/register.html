@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Register — Marketplace{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Register</h1>
+  <form method="post" action="{{ url_for('auth.register') }}">
+    <label>username <input name="username" autofocus autocomplete="username"></label>
+    <label>password <input type="password" name="password" autocomplete="new-password"></label>
+    <p class="muted small">8+ characters. Sellers upgrade later from the Sell tab.</p>
+    <button type="submit" class="primary">create account</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Payment — Marketplace{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Deposit {{ payment.usd_cents | money }} ({{ payment.currency }})</h1>
+  <p>Status: <span class="pill pill-{{ payment.status }}" id="pay-status">{{ payment.status }}</span></p>
+  <p class="muted small">Send exactly:</p>
+  <p class="mono">{{ payment.atomic_amount }} atomic units of {{ payment.currency }}</p>
+  <p class="muted small">To:</p>
+  <p class="mono break">{{ payment.address }}</p>
+  <p class="muted small">Expires at {{ payment.expires_at }}. The page polls automatically.</p>
+  <script>
+    const pid = {{ payment.id }};
+    async function check() {
+      const r = await fetch(`/api/payments/${pid}/status`, {headers: {"Accept": "application/json"}});
+      const data = await r.json();
+      document.getElementById("pay-status").textContent = data.status;
+      if (data.status === "confirmed" || data.status === "expired") location.reload();
+    }
+    setInterval(check, 5000);
+  </script>
+</div>
+{% endblock %}

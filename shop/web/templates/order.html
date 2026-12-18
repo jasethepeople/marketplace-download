@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ order.id }} — Marketplace{% endblock %}
+{% block content %}
+<h1>Order #{{ order.id }} <span class="pill pill-{{ order.status }}">{{ order.status }}</span></h1>
+<div class="card">
+  <p class="muted small">buyer: {{ order.buyer_name }} · seller: {{ order.seller_name }} · placed {{ order.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+  <table>
+    <tr><th>item</th><th>qty</th><th class="r">unit</th><th class="r">subtotal</th></tr>
+    {% for item in order.item_rows %}
+    <tr><td>{{ item.title }}</td><td>{{ item.qty }}</td><td class="r">{{ item.unit_price_cents | money }}</td><td class="r">{{ item.qty * item.unit_price_cents | money }}</td></tr>
+    {% endfor %}
+    <tr><th colspan="3" class="r">total</th><th class="r">{{ order.total_cents | money }}</th></tr>
+    {% if order.status in ('finalized',) %}
+    <tr><td colspan="3" class="r muted">fee ({{ order.fee_bps | pct }})</td><td class="r muted">{{ order.fee_cents | money }}</td></tr>
+    {% endif %}
+  </table>
+  {% if order.ship_note %}<p class="small">shipment note: {{ order.ship_note }}</p>{% endif %}
+  {% if order.dispute_deadline %}<p class="muted small">dispute window ends {{ order.dispute_deadline }}</p>{% endif %}
+</div>
+
+{% if dispute %}
+<div class="card">
+  <h2>Dispute {{ 'resolved: ' ~ dispute.resolution if dispute.status == 'resolved' else 'open' }}</h2>
+  <p class="small">opened by {{ dispute.opened_by_name }}: “{{ dispute.reason }}”</p>
+  {% if dispute.status == 'resolved' %}
+    <p class="small muted">{{ dispute.resolution_note }} · split {{ dispute.split_buyer_pct | default('—') }}% · penalty {{ dispute.penalty_from_deposit_cents | money }}</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  {% if session_is_seller and order.status == 'paid' %}
+  <h2>Mark shipped</h2>
+  <form method="post" action="{{ url_for('seller.ship', order_id=order.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label>shipment note <input name="ship_note" placeholder="tracking link / courier"></label>
+    <button type="submit" class="primary">mark shipped</button>
+  </form>
+  {% endif %}
+
+  {% if is_buyer %}
+    {% if order.status == 'paid' %}
+    <form method="post" action="{{ url_for('main.cancel_order', order_id=order.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <button type="submit">cancel order (refund to wallet)</button>
+    </form>
+    {% endif %}
+    {% if order.status == 'shipped' %}
+    <form method="post" action="{{ url_for('main.confirm_receipt', order_id=order.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <button type="submit" class="primary">confirm receipt</button>
+    </form>
+    <form method="post" action="{{ url_for('main.open_dispute', order_id=order.id) }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <label>open dispute — describe the problem <input name="reason"></label>
+      <button type="submit">open dispute</button>
+    </form>
+    {% endif %}
+    {% if order.status in ('completed',) and not dispute %}
+    <form method="post" action="{{ url_for('main.open_dispute', order_id=order.id) }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <label>open dispute — describe the problem <input name="reason"></label>
+      <button type="submit">open dispute</button>
+    </form>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

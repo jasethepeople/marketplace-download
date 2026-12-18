@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ product.title }} — Marketplace{% endblock %}
+{% block content %}
+<div class="card product-page">
+  <h1>{{ product.title }}</h1>
+  <p class="muted">sold by {{ product.display_name or 'seller #' ~ product.seller_id }}</p>
+  <p class="price big">{{ product.price_cents | money }}</p>
+  <p>{{ product.description }}</p>
+  <p class="muted small">{{ product.stock }} in stock</p>
+  {% if current_user %}
+    <form method="post" action="{{ url_for('main.place_order', product_id=product.id) }}" class="row">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <label>qty <input type="number" name="qty" value="1" min="1" max="{{ product.stock if product.stock > 0 else 1 }}" class="w4"></label>
+      <button type="submit" class="primary">order ({{ product.price_cents | money }} each)</button>
+    </form>
+    <p class="muted small">Funds come out of your site wallet and sit in escrow until you confirm delivery.</p>
+  {% else %}
+    <p><a href="{{ url_for('auth.login') }}">Log in</a> to order.</p>
+  {% endif %}
+</div>
+{% endblock %}

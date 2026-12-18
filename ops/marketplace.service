@@ -1,0 +1,33 @@
+# Marketplace service (systemd unit for the single-server deployment).
+# Install: cp ops/marketplace.service /etc/systemd/system/
+#          systemctl daemon-reload && systemctl enable --now marketplace
+# This app does not need a public domain; it binds 127.0.0.1:8810 by default
+# (HOST/PORT in .env). Front it with a reverse proxy or SSH tunnel if needed.
+#
+# Periodic tick (escrow finalization, payment expiry, payout confirmation):
+#   crontab: */5 * * * * cd /opt/marketplace && .venv/bin/python -m shop.cli tick >> tick.log 2>&1
+
+[Unit]
+Description=Marketplace (multi-vendor crypto shop)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=marketplace
+Group=marketplace
+WorkingDirectory=/opt/marketplace
+EnvironmentFile=/opt/marketplace/.env
+ExecStart=/opt/marketplace/.venv/bin/python -m shop.cli serve
+Restart=always
+RestartSec=3
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/marketplace
+
+[Install]
+WantedBy=multi-user.target
